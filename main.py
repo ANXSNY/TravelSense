@@ -76,8 +76,8 @@ def analyze_review(request: ReviewRequest):
         )
 @app.get("/health")
 def health_check():
-     models_loaded = hasattr(app.state, "models") and app.state.models is not None
-     return {
-    "status": "ok" if models_loaded else "error",
-    "models_loaded": models_loaded
+    models_loaded = hasattr(app.state, "models") and app.state.models is not None
+    return {
+        "status": "ok" if models_loaded else "error",
+        "models_loaded": models_loaded
     }
