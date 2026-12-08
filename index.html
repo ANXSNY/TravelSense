@@ -91,7 +91,7 @@
       background: #ffffff;
       border: 1px solid #e6ccd3;
       border-radius: 10px;
-      resize: vertical;
+      resize: none;
       outline: none;
     }
 
@@ -149,6 +149,100 @@
       margin-top: 2px;
       font-size: 14px;
       color: #9c848b;
+    }
+
+    .field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .field-head label {
+      margin-bottom: 0;
+    }
+
+    .lang-switch {
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      background: #fbe7ec;
+      border-radius: 999px;
+    }
+
+    .lang-btn {
+      width: auto;
+      margin: 0;
+      padding: 4px 9px;
+      font-size: 11px;
+      line-height: 1.2;
+      color: #9c6f7d;
+      background: transparent;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .lang-btn:hover {
+      background: #f7dde4;
+    }
+
+    .lang-btn.active {
+      color: #6b4450;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(140, 90, 110, 0.18);
+    }
+
+    .lang-hint {
+      margin: 6px 0 0;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #b09aa0;
+    }
+
+    .overall {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f0dde2;
+    }
+
+    .overall-label {
+      font-size: 12px;
+      color: #a58a91;
+    }
+
+    .overall-value {
+      font-size: 15px;
+      font-weight: 600;
+      color: #6b4450;
+    }
+
+    .overall-value.positive,
+    .sentiment.positive {
+      color: #4f7a58;
+    }
+
+    .overall-value.negative,
+    .sentiment.negative {
+      color: #a85a5a;
+    }
+
+    .overall-value.neutral,
+    .sentiment.neutral {
+      color: #8a7a7e;
+    }
+
+    .overall-value.mixed {
+      color: #a07a45;
+    }
+
+    .score {
+      margin-top: 2px;
+      font-size: 12px;
+      color: #b09aa0;
     }
 
     .aspect-item + .aspect-item {
@@ -385,19 +479,26 @@
 
       <div class="card">
         <form id="review-form">
-          <label for="review">Текст отзыва</label>
+          <div class="field-head">
+            <label for="review">Текст отзыва</label>
+            <div class="lang-switch" role="group" aria-label="Язык отзыва">
+              <button type="button" class="lang-btn active" data-lang="ru">RU</button>
+              <button type="button" class="lang-btn" data-lang="en">EN</button>
+            </div>
+          </div>
           <textarea id="review" name="review" placeholder="Например: Отель был чистый, но персонал не очень приветливый."></textarea>
+        
           <button type="submit" id="submit-button">Проверить отзыв</button>
         </form>
 
         <div class="result" id="result">
-          <div class="message">Здесь появятся аспект и тональность, которые выделит модель.</div>
+          <div class="message">Здесь появятся общая тональность, аспекты и уверенность модели.</div>
         </div>
       </div>
 
       <footer>
         Андреева Вероника · Киселева Виктория · Сердюкова Анастасия<br>
-        <a href="https://github.com/thbdnw/aspect_analysis-nlp-web" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/ANXSNY/TravelSense" target="_blank" rel="noopener">GitHub</a>
       </footer>
     </main>
 
@@ -426,13 +527,53 @@
     const button = document.getElementById('submit-button');
     const result = document.getElementById('result');
 
-    const API_URL = location.hostname === 'localhost' || location.protocol === 'file:'   ? 'https://travelsense-api-e6pb.onrender.com'   : 'https://travelsense-api.onrender.com';
+    const API_URL = 'https://travelsense-api-e6pb.onrender.com';
 
     const SENTIMENT_LABELS = {
       positive: 'положительная',
       negative: 'негативная',
-      neutral: 'нейтральная'
+      neutral: 'нейтральная',
+      mixed: 'смешанная'
     };
+
+    let currentLang = 'ru';
+
+    const LANG_PLACEHOLDERS = {
+      ru: 'Например: Отель был чистый, но персонал не очень приветливый.',
+      en: 'For example: The hotel was clean, but the staff were not very friendly.'
+    };
+
+    document.querySelectorAll('.lang-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        currentLang = btn.dataset.lang;
+
+        document.querySelectorAll('.lang-btn').forEach(function (b) {
+          b.classList.toggle('active', b === btn);
+        });
+
+        textarea.placeholder = LANG_PLACEHOLDERS[currentLang];
+
+        if (result.querySelector('.message.error')) {
+          showMessage('Здесь появятся общая тональность, аспекты и уверенность модели.', false);
+        }
+      });
+    });
+
+    function sentimentInfo(value) {
+      const key = String(value || '').toLowerCase();
+      return {
+        label: SENTIMENT_LABELS[key] || value || '',
+        className: ['positive', 'negative', 'neutral', 'mixed'].indexOf(key) !== -1 ? key : ''
+      };
+    }
+
+    function hasCyrillic(text) {
+      return /[А-Яа-яЁё]/.test(text);
+    }
+
+    function hasLatin(text) {
+      return /[A-Za-z]/.test(text);
+    }
 
     function showMessage(text, isError) {
       result.innerHTML = '';
@@ -442,12 +583,37 @@
       result.appendChild(div);
     }
 
-    function showAspects(items) {
+    function showAspects(items, overall) {
       result.innerHTML = '';
+
+      if (overall) {
+        const overallBlock = document.createElement('div');
+        overallBlock.className = 'overall';
+
+        const overallLabel = document.createElement('span');
+        overallLabel.className = 'overall-label';
+        overallLabel.textContent = 'Общая тональность';
+
+        const overallValue = document.createElement('span');
+        overallValue.className = 'overall-value ' + overall.className;
+        overallValue.textContent = overall.label;
+
+        overallBlock.appendChild(overallLabel);
+        overallBlock.appendChild(overallValue);
+        result.appendChild(overallBlock);
+      }
+
+      if (items.length === 0) {
+        const message = document.createElement('div');
+        message.className = 'message';
+        message.textContent = 'Модель не выделила аспект в этом отзыве.';
+        result.appendChild(message);
+        return;
+      }
 
       const label = document.createElement('div');
       label.className = 'result-label';
-      label.textContent = items.length === 1 ? 'Результат' : 'Результаты';
+      label.textContent = items.length === 1 ? 'Аспект' : 'Аспекты';
       result.appendChild(label);
 
       items.forEach(function (item) {
@@ -461,9 +627,16 @@
 
         if (item.sentiment) {
           const sentiment = document.createElement('div');
-          sentiment.className = 'sentiment';
+          sentiment.className = 'sentiment ' + item.sentimentClass;
           sentiment.textContent = 'тональность: ' + item.sentiment;
           block.appendChild(sentiment);
+        }
+
+        if (typeof item.score === 'number') {
+          const score = document.createElement('div');
+          score.className = 'score';
+          score.textContent = 'уверенность: ' + Math.round(item.score * 100) + '%';
+          block.appendChild(score);
         }
 
         result.appendChild(block);
@@ -479,6 +652,16 @@
         return;
       }
 
+      if (currentLang === 'en' && hasCyrillic(text)) {
+        showMessage('Похоже, текст на русском. Переключитесь на RU.', true);
+        return;
+      }
+
+      if (currentLang === 'ru' && !hasCyrillic(text) && hasLatin(text)) {
+        showMessage('Похоже, текст на английском. Переключитесь на EN.', true);
+        return;
+      }
+
       button.disabled = true;
       button.textContent = 'Анализируем…';
       showMessage('Анализируем…', false);
@@ -487,7 +670,7 @@
         const response = await fetch(API_URL + '/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: text, lang: 'ru' })
+          body: JSON.stringify({ text: text, lang: currentLang })
         });
 
         if (!response.ok) {
@@ -502,20 +685,20 @@
         }
 
         const data = await response.json();
+        const overall = data.overall ? sentimentInfo(data.overall) : null;
         const items = (data.aspects || [])
           .map(function (item) {
+            const sentiment = item.sentiment ? sentimentInfo(item.sentiment) : null;
             return {
               aspect: item.aspect_category || item.aspect,
-              sentiment: item.sentiment ? (SENTIMENT_LABELS[item.sentiment] || item.sentiment) : ''
+              sentiment: sentiment ? sentiment.label : '',
+              sentimentClass: sentiment ? sentiment.className : '',
+              score: typeof item.category_score === 'number' ? item.category_score : null
             };
           })
           .filter(function (item) { return item.aspect; });
 
-        if (items.length === 0) {
-          showMessage('Модель не выделила аспект в этом отзыве.', false);
-        } else {
-          showAspects(items);
-        }
+        showAspects(items, overall);
       } catch (error) {
         showMessage(error.message || 'Сервис недоступен. Проверьте, что он запущен.', true);
       } finally {
